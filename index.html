@@ -31,7 +31,7 @@ nav{display:flex;gap:4px;margin-top:12px}
 nav button{flex:1;min-height:48px;font-weight:700;color:#fff;border-radius:12px 12px 0 0}
 nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
 </style>
-<header><div class="wrap"><div class="top"><button id="girl" aria-label="הקופאית: הפעלה או כיבוי"></button><div class="ttl"><h1>הקופאית</h1><span id="sync" role="status"></span></div></div>
+<header><div class="wrap"><div class="top"><button id="girl" aria-label="הקופאית: הפעלה או כיבוי"></button><div class="ttl"><h1>הקופאית</h1><span id="sync" role="status"></span></div><button id="share">שליחה</button></div>
 <nav role="tablist"><button role="tab" id="t-list" data-tab="list">הרשימה</button><button role="tab" id="t-ready" data-tab="ready">רשימות מוכנות</button></nav></div></header>
 <main class="wrap">
 <style>
@@ -101,7 +101,7 @@ dialog .col{display:grid;gap:10px;margin-top:14px}dialog hr{border:0;border-top:
 #toast button{color:var(--tag);font-weight:700;min-height:44px;padding:0 8px}
 </style>
 <dialog id="dlg"></dialog><div id="pop" aria-hidden="true" hidden></div><div id="toast" role="status" hidden></div>
-<script src="config.js"></script><script src="sync.js"></script><script src="kupait.js"></script>
+<script src="site.js"></script><script src="kupait.js"></script>
 <script>{
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
 const DEPT={v:'ירקות ופירות',b:'לחם ומאפים',d:'חלב וביצים',m:'בשר ודגים',s:'סלטים',p:'מזווה',k:'שתייה',n:'חטיפים ומתוקים',f:'קפואים',g:'חד־פעמי ומנגל',c:'ניקיון',x:'אחר'},ORD=Object.keys(DEPT);
@@ -227,17 +227,19 @@ const ACT={
  last(){const l=last();if(!l)return;const r=addMany(l.items);toast(r.n?`חזרו ${r.n} מוצרים מהרשימה האחרונה`:'כל המוצרים כבר ברשימה',r.n&&r.undo);if(r.n)pop('scan')},
  ready(){show('ready')},back(){show('ready')},
  clear(){const n=items().length;ask(`<h2>לנקות ${n} מוצרים?</h2><p>הרשימה תישמר כ״רשימה האחרונה״ ואפשר יהיה לשחזר אותה.</p><div class="col"><button class="big" data-x="y">ניקוי הרשימה</button><button class="sec" data-x="n">ביטול</button></div>`,x=>{if(x==='y')archive(true,'הרשימה נוקתה')})},
- io(){const a=items();ask(`${a.length?`<h2>ייצוא</h2><p class="mut">הרשימה מועתקת כטקסט. אפשר להדביק אותה בוואטסאפ או בפתקים.</p><div class="col"><button class="big" data-x="copy">העתקת ${a.length} מוצרים</button><textarea id="out" readonly hidden aria-label="הרשימה כטקסט"></textarea></div><hr>`:''}<h2>ייבוא</h2><p class="mut">הדביקו רשימה, מוצר בכל שורה. למשל: חלב 2</p><div class="col"><textarea id="inp" aria-label="רשימה לייבוא"></textarea><button class="big" data-x="imp">הוספה לרשימה</button><button class="sec" data-x="n">סגירה</button></div>`,x=>{
+ io(){const a=items();ask(`${a.length?`<h2>ייצוא</h2><p class="mut">הרשימה נשלחת כטקסט. מי שמקבל מעתיק אותה ומדביק כאן תחת ייבוא.</p><div class="col">${navigator.share?`<button class="big" data-x="send">שליחת הרשימה (${a.length})</button>`:""}<button class="${navigator.share?"sec":"big"}" data-x="copy">העתקה כטקסט</button><textarea id="out" readonly hidden aria-label="הרשימה כטקסט"></textarea></div><hr>`:''}<h2>ייבוא</h2><p class="mut">הדביקו רשימה, מוצר בכל שורה. למשל: חלב 2</p><div class="col"><textarea id="inp" aria-label="רשימה לייבוא"></textarea><button class="big" data-x="imp">הוספה לרשימה</button><button class="sec" data-x="n">סגירה</button></div>`,x=>{
+  if(x==='send'){navigator.share({text:asText(sorted(a))}).then(()=>dlg.close(),()=>{});return false}
   if(x==='copy'){const t=asText(sorted(a)),o=$('#out');const f=()=>{o.hidden=false;o.value=t;o.select()};try{navigator.clipboard.writeText(t).then(()=>{dlg.close();toast('הרשימה הועתקה')},f)}catch{f()}return false}
   if(x==='imp'){const r=parse($('#inp').value);if(!r.length)return false;const z=addMany(r);if(z.n)pop('scan');toast(z.n?`נוספו ${z.n} מוצרים`:'כל המוצרים כבר ברשימה',z.n&&z.undo)}})},
  save(){ACT.new(1)},
  new(cur){const a=items();ask(`<h2>רשימה מוכנה חדשה</h2><input id="ln" maxlength="40" aria-label="שם הרשימה" placeholder="שם, למשל: קנייה לשבוע"><div class="col">${a.length?`<button class="big" data-x="cur">שמירת הרשימה הנוכחית (${a.length})</button>`:''}${cur===1?'':`<button class="${a.length?'sec':'big'}" data-x="blank">רשימה ריקה</button>`}<button class="sec" data-x="n">ביטול</button></div>`,x=>{if(x==='n')return;const n=$('#ln').value.trim();if(!n){$('#ln').focus();return false}const id=uid();put({['lists/'+id]:{name:n,icon:'cart',at:Date.now(),items:x==='cur'?sorted(a).map(slim):[]}});show('ready',id);if(x==='blank'){edit=true;render()}toast('הרשימה נשמרה')})},
  edit(){edit=!edit;pick={};if(!edit){const L=lists().find(l=>l.id===open);if(L?.base&&!ppl)ppl=L.base}render();if(edit)pop('edit')},
  del(){const L=lists().find(l=>l.id===open);ask(`<h2>למחוק את ״${esc(L.name)}״?</h2><div class="col"><button class="big" data-x="y">מחיקה</button><button class="sec" data-x="n">ביטול</button></div>`,x=>{if(x==='y'){const p='lists/'+L.id,w=val(p);put({[p]:cat.lists.some(l=>l.id===L.id)?{...(w||{}),gone:true}:null});show('ready');toast('הרשימה נמחקה',()=>put({[p]:w}))}})}};
-document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||dlg.contains(b)||b.id==='share'||b.dataset.s)return;const d=b.dataset;
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||dlg.contains(b))return;const d=b.dataset;
  if(b.id==='girl'){girl=!girl;keep('kup.girl',girl);face();render();toast(girl?'הקופאית חזרה למשמרת':'הקופאית יצאה להפסקה. לחיצה עליה תחזיר אותה.');if(girl)pop('done')}
  else if(d.f)addF(forgot()[d.f]);
  else if(d.price)priceDlg(d.price);
+ else if(b.id==='share')ACT.io();
  else if(d.tab)show(d.tab);else if(d.a)ACT[d.a]();else if(d.open){const l=lists().find(l=>l.id===d.open);if(l.base)people(l);else{show('ready',d.open);pop('calculate')}}
  else if(d.p){ppl=Math.min(200,Math.max(1,ppl+ +d.p));pick={};render()}
  else if(d.b){const L=lists().find(l=>l.id===open);saveL(L,{base:Math.max(0,Math.min(200,(L.base||0)+ +d.b))})}
