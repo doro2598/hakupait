@@ -18,6 +18,7 @@ jobs:
       - uses: actions/checkout@v4
       - id: run
         run: python3 tools/update.py
+        env: {DEBUG_PRICES: '1'}
         continue-on-error: true
       - name: save
         run: |

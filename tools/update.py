@@ -109,4 +109,17 @@ for s in json.loads((ROOT/'tools/stores.json').read_text()):
         f.parent.mkdir(exist_ok=True);f.write_text(json.dumps(dict(label=s['label'],date=day,p=P),ensure_ascii=False,indent=0))
         print('OK',s['id'],day,len(P),'products',sum('promo' in x for x in P.values()),'promotions')
     except Exception as e:bad.append(s['id']);print('KEPT OLD',s['id'],type(e).__name__,e)
+if __import__('os').environ.get('DEBUG_PRICES'):
+    i,pr,_=shufersal('210');c={'7290000066318','7290002766056','7296073484011','7290116536262','7290115208047'}
+    for p in pr:
+        if re.search('מות|מעל',p['desc']) and any(x[0] in c for x in p['items']):print('DBG',{k:(v if k!='items' else [x for x in v if x[0] in c][:3]) for k,v in p.items()})
+    for w in('אבוקדו','זנגביל','ג\'ינג','גינג','תפוח עץ'):
+        for c,x in i.items():
+            if x['name'].startswith(w) and x['sold']>='2026-12-28':print('DBG uni',c,x['name'],x['price'],x['kg'])
+    i,pr,_=hazihinam(['201','205','219','207'])
+    for c,x in i.items():
+        if re.search('סמיט|גרני סמ|זנגביל|ג.ינג.ר טרי|שורש סלרי|ואלי|ענב|תפוח עץ|תפוחים|קורונה|סטלה|במיונז|פחם|פחמים',x['name']) and x['sold']>='2026-12-27' and x['price']<80:print('DBG hz',c,x['name'],x['price'],x['kg'])
+    n=0
+    for p in pr:
+        if re.search('מעל|בקני|מותנ',p['desc']) and n<25:n+=1;print('DBG hp',p['desc'],p['min'],p['club'],p['groups'],p['end'],p['items'][:2])
 sys.exit(bool(bad) and 1)
