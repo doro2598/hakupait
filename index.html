@@ -24,14 +24,14 @@ h1,h2,h3,p{margin:0}[hidden]{display:none!important}
 header{background:var(--red);color:#fff;padding-top:14px}
 header h1{font-size:32px;line-height:1.05;font-weight:800}
 #girl{width:64px;height:64px;border-radius:50%;background:#e6f0ee;overflow:hidden;padding:0;flex:none}#girl svg{display:block;width:100%;height:100%}
-.ttl{flex:1}#share{color:#fff;min-height:44px;padding:0 12px;border:2px solid #ffffff80;border-radius:10px;font-weight:500}
+.ttl{flex:1}#share{color:#fff;min-height:44px;padding:0 12px;border:2px solid #ffffff80;border-radius:10px;font-weight:500}#shop{color:#fff;padding:0;min-height:36px;font-size:15px;text-align:start;text-decoration:underline;text-underline-offset:3px}#shop:not([hidden])+#sync{display:none}
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px}
 #sync{font-size:13px;color:#fff}
 nav{display:flex;gap:4px;margin-top:12px}
 nav button{flex:1;min-height:48px;font-weight:700;color:#fff;border-radius:12px 12px 0 0}
 nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
 </style>
-<header><div class="wrap"><div class="top"><button id="girl" aria-label="הקופאית: הפעלה או כיבוי"></button><div class="ttl"><h1>הקופאית</h1><span id="sync" role="status"></span></div><button id="share">שליחה</button></div>
+<header><div class="wrap"><div class="top"><button id="girl" aria-label="הקופאית: הפעלה או כיבוי"></button><div class="ttl"><h1>הקופאית</h1><button id="shop" hidden></button><span id="sync" role="status"></span></div><button id="share">שליחה</button></div>
 <nav role="tablist"><button role="tab" id="t-list" data-tab="list">הרשימה</button><button role="tab" id="t-ready" data-tab="ready">רשימות מוכנות</button></nav></div></header>
 <main class="wrap">
 <style>
@@ -113,6 +113,7 @@ const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{retur
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const dm=s=>s?+s.slice(8,10)+'.'+ +s.slice(5,7):'',money=n=>'₪'+n.toLocaleString('he-IL',{minimumFractionDigits:n%1?2:0,maximumFractionDigits:2}),num=n=>String(+(+n).toFixed(2));
 const norm=s=>String(s||'').replace(/["'׳״`.]/g,'').replace(/[-־,]/g,' ').replace(/\s+/g,' ').trim();
+let shop=load('kup.store',null),base=null;
 let cat={products:[],lists:[],date:'',store:''},byId={};
 // ---- shared store: cached here, saved to the shared database when it is reachable
 let docs=load('kup.docs',{}),pend=load('kup.pend',{}),db=null,busy=false,ready=false;
@@ -141,7 +142,7 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const FIN={'נ':'ן','מ':'ם','צ':'ץ','פ':'ף','כ':'ך'};
 const sing=n=>/יות$/.test(n)?n.slice(0,-3)+'יה':/ות$/.test(n)?n.slice(0,-2)+'ה':/ים$/.test(n)?n.slice(0,-2).replace(/.$/,c=>FIN[c]||c):n;
 // products the couple priced themselves live in the shared collection 'mine'
-const prods=()=>[...all('mine').map(([p,v])=>({...v,id:p.slice(5),mine:true})),...cat.products],prod=id=>{const v=id&&val('mine/'+id);return v?{...v,id,mine:true}:byId[id]};
+const here=v=>v&&(!v.store||v.store===shop),prods=()=>[...all('mine').filter(x=>here(x[1])).map(([p,v])=>({...v,id:p.slice(5),mine:true})),...cat.products],prod=id=>{const v=id&&val('mine/'+id);return here(v)?{...v,id,mine:true}:byId[id]};
 const find=n=>{const k=norm(n),P=prods();return k?P.find(p=>norm(p.name)===k)||P.find(p=>{const b=norm(p.name.split(',')[0]);return b===k||sing(b)===k}):undefined};
 const items=()=>all('items').map(([p,v])=>({...v,id:p.slice(6)}));
 const lists=()=>{const o=Object.fromEntries(all('lists').map(([p,v])=>[p.slice(6),v]));const b=cat.lists.map(l=>({...l,...(o[l.id]||{}),id:l.id}));return[...b,...Object.keys(o).filter(i=>!cat.lists.some(l=>l.id===i)).map(i=>({...o[i],id:i})).sort((a,b)=>(a.at||0)-(b.at||0))].filter(l=>!l.gone)};
@@ -155,13 +156,13 @@ const total=a=>{let s=0,m=0;for(const i of a){const f=info(i);f.price?s+=f.price
 // what the promotions in force do to these items: net total, and for each product whether it is in, or what is missing
 function deals(a){const by={},G=new Map();let save=0,late=[];const day=today(),r2=x=>Math.round(x*100)/100;
  for(const i of a){const f=info(i),p=f.p;if(!p?.deal||!(p.until>=day))continue;const d=p.deal,x={k:key(i),q:i.qty,price:f.price,kg:f.unit==='kg',d};
-  if(d.m)late.push(x);else if(d.q){const g=d.g||p.id;G.has(g)?G.get(g).push(x):G.set(g,[x])}else{const v=r2((x.price-d.u)*x.q);if(v>0){save+=v;by[x.k]={on:1,save:v}}}}
+  if(d.m)late.push(x);else if(d.q){const g=d.g||p.id;G.has(g)?G.get(g).push(x):G.set(g,[x])}else{const n=d.lim?Math.min(x.q,d.lim):x.q,v=r2((x.price-d.u)*n);if(v>0){save+=v;by[x.k]={on:1,save:v,lim:n<x.q?n:0}}}}
  for(const g of G.values()){const{d,kg}=g[0],Q=g.reduce((s,x)=>s+x.q,0);let v=0,need=0;
   if(kg){if(Q>=(d.mq||d.q))v=Q*(g[0].price-d.t/d.q);else need=d.q-Q}
-  else{const n=Math.floor(Q/d.q);if(!n)need=d.q-Q;else{let left=n*d.q,c=0;for(const x of[...g].sort((a,b)=>b.price-a.price)){const u=Math.min(left,x.q);c+=u*x.price;left-=u}v=c-n*d.t}}
+  else{const n=Math.min(Math.floor(Q/d.q),d.lim||1e9);if(Q<d.q)need=d.q-Q;else{let left=n*d.q,c=0;for(const x of[...g].sort((a,b)=>b.price-a.price)){const u=Math.min(left,x.q);c+=u*x.price;left-=u}v=c-n*d.t}}
   v=r2(v);if(v>0)save+=v;g.forEach((x,n)=>by[x.k]=v>0?{on:1,save:n?0:v,shared:g.length>1}:{need:r2(need),kg})}
  const s=total(a).s,rest=r2(s-save-late.reduce((t,x)=>t+x.price*x.q,0));
- for(const x of late){if(rest>=x.d.m){const v=r2((x.price-x.d.u)*Math.min(x.q,x.d.lim));save+=v;by[x.k]={on:1,save:v,lim:x.q>x.d.lim?x.d.lim:0,m:x.d.m}}else by[x.k]={more:Math.ceil(x.d.m-rest),m:x.d.m}}
+ for(const x of late){if(rest>=x.d.m){const v=r2((x.price-x.d.u)*Math.min(x.q,x.d.lim||1e9));save+=v;by[x.k]={on:1,save:v,lim:x.d.lim&&x.q>x.d.lim?x.d.lim:0,m:x.d.m}}else by[x.k]={more:Math.ceil(x.d.m-rest),m:x.d.m}}
  return{s,save:r2(save),net:r2(s-save),m:total(a).m,by}}
 const row=(o)=>({name:info(o).name,qty:o.qty,unit:info(o).unit,...(info(o).p?{pid:info(o).p.id}:{}),...(o.note?{note:o.note}:{}),done:false,at:Date.now()});
 function addMany(src,bump){const cur=items(),ch={},was={};let n=0;src.forEach((o,ix)=>{const k=key(o),ex=cur.find(i=>key(i)===k);if(ex){if(bump||ex.done){const{id,...r}=ex;was['items/'+id]=r;ch['items/'+id]={...r,...(o.note?{note:o.note}:{}),done:false,qty:ex.done?o.qty:+(ex.qty+o.qty).toFixed(2)};n++}return}
@@ -184,7 +185,7 @@ let D={by:{}};
 const promo=(p,k)=>{if(!p?.promo||p.until<today())return'';const b=D.by[k],t=esc(p.promo);
  if(b?.on)return`<span class="promo in">${TICK} במבצע: ${t}${b.save?`, חוסכים ${money(b.save)}`:''}${b.lim?` (חושב ל־${b.lim})`:''}</span>`;
  return`<span class="promo">${b?.need?`עוד ${num(b.need)}${b.kg?' ק"ג':''} למבצע: ${t}`:b?.more?`${t}. חסרים ${money(b.more)}`:`מבצע: ${t}`}, עד ${dm(p.until)}</span>`};
-const line=(i,id,on,cls,sku)=>{const f=info(i);return`<div class="it ${on?'on':''} ${cls}"><button class="ck" data-ck="${esc(id)}" aria-pressed="${!!on}"><i>${TICK}</i><span><b>${esc(f.name)}</b>${f.price?`<span class="tag">${money(f.price)}${f.unit==='kg'?' לק"ג':''}</span>`:'<span class="mut">אין מחיר</span>'}${sku&&f.p?.sku?`<span class="mut">${esc(f.p.sku)}</span>`:''}${promo(f.p,key(i))}${cls.includes('off')?'<span class="mut">כבר ברשימה</span>':''}${i.note?`<span class="nt">${esc(i.note)}</span>`:''}</span></button>${!f.price||f.p?.mine?`<button class="addp" data-price="${esc(f.name)}">${f.price?'שינוי':'+ מחיר'}</button>`:''}${step(id,i.qty,f.unit)}</div>`};
+const line=(i,id,on,cls,sku)=>{const f=info(i);return`<div class="it ${on?'on':''} ${cls}"><button class="ck" data-ck="${esc(id)}" aria-pressed="${!!on}"><i>${TICK}</i><span><b>${esc(f.name)}</b>${f.price?`<span class="tag">${money(f.price)}${f.unit==='kg'?' לק"ג':''}</span>`:shop==='none'?'':'<span class="mut">אין מחיר</span>'}${sku&&f.p?.sku?`<span class="mut">${esc(f.p.sku)}</span>`:''}${promo(f.p,key(i))}${cls.includes('off')?'<span class="mut">כבר ברשימה</span>':''}${i.note?`<span class="nt">${esc(i.note)}</span>`:''}</span></button>${shop!=='none'&&(!f.price||f.p?.mine)?`<button class="addp" data-price="${esc(f.name)}">${f.price?'שינוי':'+ מחיר'}</button>`:''}${step(id,i.qty,f.unit)}</div>`};
 const group=(a,fn)=>{let d='',h='';for(const i of a){const k=info(i).dept;if(k!==d){d=k;h+=`<h3>${DEPT[k]}</h3>`}h+=fn(i)}return h};
 function render(){
  for(const b of document.querySelectorAll('nav button'))b.setAttribute('aria-selected',b.dataset.tab===tab);
@@ -193,8 +194,8 @@ function vList(){const a=items();D=deals(a);news(D);const l=last(),todo=sorted(a
  $('#acts').innerHTML=(a.length?`${l?'<button class="sec" data-a="last">הרשימה האחרונה</button>':''}<button class="sec" data-a="io">ייצוא וייבוא</button><button class="sec" data-a="save">שמירה כמוכנה</button><button class="sec" data-a="clear">ניקוי</button>`:'');
  $('#items').innerHTML=a.length?(load('kup.noted',0)||a.some(i=>i.note)?'':'<p class="mut" style="margin-top:10px">לחיצה ארוכה על מוצר מוסיפה לו הערה.</p>')+group(todo,i=>line(i,i.id,false,''))+(done.length?`<h3>כבר בעגלה</h3>`+done.map(i=>line(i,i.id,true,'done')).join(''):'')+(()=>{const f=load('kup.no','')===today()?[]:forgot();return f.length?`<div class="fg"><div class="top"><b>שכחתם משהו?</b><button class="back" data-a="nof">לא הפעם</button></div>${chips(f)}</div>`:''})()+src()
  :`<div class="empty">${girl?pic('empty')+'<h2>אז למה באת?</h2>':'<h2>הרשימה ריקה</h2>'}<p class="mut">${girl?'הרשימה ריקה. ':''}כתבו מוצר למעלה, או התחילו מרשימה קיימת.</p>${l?`<button class="big" data-a="last">שחזור הרשימה האחרונה (${l.items.length} מוצרים, ${dm(l.date)})</button>`:''}<button class="${l?'sec':'big'}" style="margin-top:12px;width:100%;max-width:360px" data-a="ready">בחירת רשימה מוכנה</button><button class="sec" style="margin-top:12px;width:100%;max-width:360px;min-height:50px" data-a="io">ייבוא רשימה</button></div>`;
- $('#bar').hidden=!a.length;$('#sum').textContent='בערך '+money(D.net);$('#sumn').textContent=(D.save?`אחרי ${money(D.save)} מבצעים. `:'')+`${done.length} מתוך ${a.length} בעגלה`+(D.m?`, ${D.m} בלי מחיר`:'');$('#go').textContent='סיימתי'}
-const src=()=>cat.date?`<p class="mut src">מחירים רגילים מהקובץ הרשמי של ${esc(cat.store)}, ${dm(cat.date)}. הסכום כולל רק מבצעים שבתוקף לפי הקובץ. המחיר בקופה הוא הקובע.</p>`:'';
+ $('#bar').hidden=!a.length;$('#sum').textContent=shop==='none'?a.length+' מוצרים':'בערך '+money(D.net);$('#sumn').textContent=shop==='none'?done.length+' בעגלה':(D.save?`אחרי ${money(D.save)} מבצעים. `:'')+`${done.length} מתוך ${a.length} בעגלה`+(D.m?`, ${D.m} בלי מחיר`:'');$('#go').textContent='סיימתי'}
+const src=()=>cat.date?`<p class="mut src">מחירים ${base?.stores?'':'רגילים '}מהקובץ הרשמי של ${esc(cat.store)}, ${dm(cat.date)}. הסכום כולל רק מבצעים שבתוקף לפי הקובץ. המחיר בקופה הוא הקובע.</p>`:'';
 function vReady(){const v=$('#v-ready');v.className=edit?'ed':'';const ls=lists();const L=open&&cur();
  if(!L){open=null;$('#bar').hidden=true;v.innerHTML=`<div class="cards">${ls.map((l,n)=>{const t=total(l.items);return`<button class="card" data-open="${esc(l.id)}" style="background:${COL[n%COL.length]}">${ico(l.icon)}<h2>${esc(l.name)}</h2><p>${l.sub?esc(l.sub)+'<br>':''}${l.items.length} מוצרים</p>${t.s&&!l.base?`<span class="tag">בערך ${money(Math.round(t.s))}</span>`:''}</button>`}).join('')}<button class="card new" data-a="new">${ico('cart')}<h2>רשימה חדשה</h2><p>מאפס, או מהרשימה הנוכחית</p></button></div>${src()}`;return}
  const have=new Set(items().filter(i=>!i.done).map(key)),rows=sorted(L.items.map((i,n)=>({...i,n})));
@@ -202,7 +203,7 @@ function vReady(){const v=$('#v-ready');v.className=edit?'ed':'';const ls=lists(
  v.innerHTML=`<div class="dh"><div class="top"><button class="back" data-a="back">→ כל הרשימות</button><button class="sec" data-a="edit">${edit?'סיום עריכה':'עריכה'}</button></div>${edit?`<input id="ename" aria-label="שם הרשימה" maxlength="40"><form id="eform" class="qrow"><input id="eadd" aria-label="מוצר חדש" placeholder="הוספת מוצר, למשל: חלב 2"><button class="big">הוסף</button></form><div class="qrow ppl"><span>${L.base?`הכמויות כאן הן ל־${L.base} ${L.who||'אנשים'}`:'הכמויות לא תלויות במספר האנשים'}</span><span class="step"><button data-b="1" aria-label="יותר אנשים">+</button><output>${L.base||'ללא'}</output><button data-b="-1" aria-label="פחות אנשים">−</button></span></div><button class="back" data-a="del">מחיקת הרשימה</button>`:`<h2>${esc(L.name)}</h2><p class="mut">${esc(L.sub||'')}</p>${L.base?`<div class="qrow ppl"><b>לכמה ${esc(L.who||'אנשים')}?</b><span class="step"><button data-p="1" aria-label="יותר">+</button><output id="pn">${ppl}</output><button data-p="-1" aria-label="פחות">−</button></span></div>`:''}${L.note?`<p class="note">${esc(L.note)}</p>`:''}`}</div>`+
  group(rows,i=>{const k=key(i),off=!edit&&have.has(k),q=pick[k]??i.qty;return line({...i,qty:edit?i.qty:Math.abs(q)||i.qty},k,!edit&&!off&&q>0,off?'off':'',1)})+src();
  if(edit){$('#ename').value=typed??L.name;$('#eadd').value=typedAdd??'';if(foc)document.getElementById(foc)?.focus()}
- const sel=chosenRows(L);$('#bar').hidden=edit;$('#sum').textContent='בערך '+money(D.net||0);$('#sumn').textContent=(D.save?`אחרי ${money(D.save)} מבצעים`:'לפי מחיר רגיל')+(D.m?`, ${D.m} בלי מחיר`:'');$('#go').textContent=sel.length?`הוספת ${sel.length} לרשימה`:'הכול כבר ברשימה'}
+ const sel=chosenRows(L);$('#bar').hidden=edit;$('#sum').textContent=shop==='none'?sel.length+' מוצרים':'בערך '+money(D.net||0);$('#sumn').textContent=shop==='none'?'':(D.save?`אחרי ${money(D.save)} מבצעים`:'לפי מחיר רגיל')+(D.m?`, ${D.m} בלי מחיר`:'');$('#go').textContent=sel.length?`הוספת ${sel.length} לרשימה`:'הכול כבר ברשימה'}
 function chosenRows(L){const have=new Set(items().filter(i=>!i.done).map(key));return L.items.filter(i=>!have.has(key(i))&&(pick[key(i)]??i.qty)>0).map(i=>({...i,qty:pick[key(i)]??i.qty}))}
 const saveL=(L,ch)=>{const{id,...r}={...L,...ch};put({['lists/'+id]:JSON.parse(JSON.stringify(r))})};
 function people(l){const w=l.who||'אנשים';ask(`<h2>${esc(l.name)}: לכמה ${esc(w)}?</h2><div class="nums">${[2,4,6,8,10,12,15,20].map(n=>`<button data-x="${n}">${n}</button>`).join('')}</div><div class="col"><label>מספר אחר<input id="pq" inputmode="numeric" maxlength="3"></label><button class="big" data-x="go">המשך</button><button class="sec" data-x="n">ביטול</button></div>`,x=>{if(x==='n')return;const n=x==='go'?parseInt($('#pq').value,10):+x;if(!(n>0&&n<=200)){$('#pq').focus();return false}show('ready',l.id);ppl=n;render();pop('calculate')});$('#pq').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();dlg.querySelector('[data-x=go]').click()}}}
@@ -221,7 +222,7 @@ document.addEventListener('pointermove',e=>{if(Math.hypot(e.clientX-px,e.clientY
 for(const t of['pointerup','pointercancel','scroll'])document.addEventListener(t,stop,true);
 document.addEventListener('click',e=>{if(held){held=false;e.preventDefault();e.stopPropagation()}},true);
 document.addEventListener('contextmenu',e=>{const b=e.target.closest?.('.ck');if(b){e.preventDefault();stop();if(!dlg.open)noteDlg(b.dataset.ck)}});
-function priceDlg(name){const p=find(name);ask(`<h2>${esc(name)}</h2><p class="mut">הקופאית תזכור את המחיר גם בפעמים הבאות.</p><div class="col"><label>מחיר בשקלים<input id="pp" inputmode="decimal" value="${p?.price??''}"></label><label>המחיר הוא<select id="pu"><option value="pc">ליחידה</option><option value="kg" ${p?.unit==='kg'?'selected':''}>לקילו</option></select></label><label>מחלקה<select id="pd">${ORD.map(k=>`<option value="${k}" ${(p?.dept||'x')===k?'selected':''}>${DEPT[k]}</option>`).join('')}</select></label><button class="big" data-x="y">שמירה</button><button class="sec" data-x="n">ביטול</button></div>`,x=>{if(x!=='y')return;const v=+$('#pp').value.replace(',','.');if(!(v>0)){$('#pp').focus();return false}const u=$('#pu').value,ch={['mine/'+(p?p.id:uid())]:{name,price:Math.round(v*100)/100,unit:u,dept:$('#pd').value,date:today()}};for(const{id,...i}of items())if(norm(info(i).name)===norm(name))ch['items/'+id]={...i,unit:u};put(ch);toast('המחיר נשמר')})}
+function priceDlg(name){const p=find(name);ask(`<h2>${esc(name)}</h2><p class="mut">הקופאית תזכור את המחיר גם בפעמים הבאות.</p><div class="col"><label>מחיר בשקלים<input id="pp" inputmode="decimal" value="${p?.price??''}"></label><label>המחיר הוא<select id="pu"><option value="pc">ליחידה</option><option value="kg" ${p?.unit==='kg'?'selected':''}>לקילו</option></select></label><label>מחלקה<select id="pd">${ORD.map(k=>`<option value="${k}" ${(p?.dept||'x')===k?'selected':''}>${DEPT[k]}</option>`).join('')}</select></label><button class="big" data-x="y">שמירה</button><button class="sec" data-x="n">ביטול</button></div>`,x=>{if(x!=='y')return;const v=+$('#pp').value.replace(',','.');if(!(v>0)){$('#pp').focus();return false}const u=$('#pu').value,ch={['mine/'+(p?p.id:uid())]:{name,price:Math.round(v*100)/100,unit:u,dept:$('#pd').value,date:today(),...(p&&!p.mine&&shop?{store:shop}:p?.store?{store:p.store}:{})}};for(const{id,...i}of items())if(norm(info(i).name)===norm(name))ch['items/'+id]={...i,unit:u};put(ch);toast('המחיר נשמר')})}
 const ACT={
  nof(){keep('kup.no',today());render()},
  last(){const l=last();if(!l)return;const r=addMany(l.items);toast(r.n?`חזרו ${r.n} מוצרים מהרשימה האחרונה`:'כל המוצרים כבר ברשימה',r.n&&r.undo);if(r.n)pop('scan')},
@@ -239,6 +240,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||
  if(b.id==='girl'){girl=!girl;keep('kup.girl',girl);face();render();toast(girl?'הקופאית חזרה למשמרת':'הקופאית יצאה להפסקה. לחיצה עליה תחזיר אותה.');if(girl)pop('done')}
  else if(d.f)addF(forgot()[d.f]);
  else if(d.price)priceDlg(d.price);
+ else if(b.id==='shop')pickShop();
  else if(b.id==='share')ACT.io();
  else if(d.tab)show(d.tab);else if(d.a)ACT[d.a]();else if(d.open){const l=lists().find(l=>l.id===d.open);if(l.base)people(l);else{show('ready',d.open);pop('calculate')}}
  else if(d.p){ppl=Math.min(200,Math.max(1,ppl+ +d.p));pick={};render()}
@@ -260,7 +262,13 @@ face();
 window.claude?.hot?.snapshot?.(()=>({tab,open,edit,pick,ppl,draft:$('#name').value}));
 const start=d=>{if(d?.tab){tab=d.tab;open=d.open;edit=d.edit;pick=d.pick||{};ppl=d.ppl||0;$('#name').value=d.draft||''}render()};
 const setCat=c=>{cat=c;byId=Object.fromEntries(c.products.map(p=>[p.id,p]))};
-{const c=load('kup.cat',null);if(c?.products)setCat(c)}
+const shopBtn=()=>{const b=$('#shop');b.hidden=!base?.stores;b.textContent=(shop==='none'?'בלי מחירים':shop?'מחירים: '+(base?.stores?.find(s=>s.id===shop)?.label||''):'בחירת רשת')+' ▾'};
+function withPrices(x){setCat({...base,store:x?.label||'',date:x?.date||'',products:base.products.map(p=>({...p,...(x?.p[p.id]||{})}))});told=null;shopBtn();render()}
+async function loadShop(){const s=shop;if(!base?.stores)return;const k=load('kup.px.'+s,null);withPrices(s&&s!=='none'?k:null);if(!s||s==='none')return;
+ try{const r=await fetch('prices/'+s+'.json');if(!r.ok)throw 0;const x=await r.json();keep('kup.px.'+s,x);if(shop===s)withPrices(x)}catch{if(!k)toast('המחירים לא נטענו. אפשר להמשיך בלי מחירים.')}}
+function pickShop(){ask(`<h2>איפה אתם קונים?</h2><p class="mut">המחירים, המבצעים והסכום יהיו של הרשת הזו. הרשימה עצמה לא משתנה.</p><div class="col">${base.stores.map(s=>`<button class="${s.id===shop?'big':'sec'}" data-x="${esc(s.id)}">${esc(s.label)}</button>`).join('')}<button class="${shop==='none'?'big':'sec'}" data-x="none">רשת אחרת, בלי מחירים</button></div>`,x=>{if(x===shop)return;shop=x;keep('kup.store',x);loadShop()})}
+{const c=load('kup.cat',null);if(c?.stores){base=c;const x=load('kup.px.'+shop,null);setCat({...c,store:x?.label||'',date:x?.date||'',products:c.products.map(p=>({...p,...(x?.p[p.id]||{})}))})}else if(c?.products)setCat(c)}
+shopBtn();
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data);render();
-fetch('catalog.json').then(r=>r.json()).then(c=>{setCat(c);keep('kup.cat',c);render()}).catch(()=>{if(!cat.products.length)toast('המחירים לא נטענו. אפשר להמשיך בלי מחירים.')});
+fetch('catalog.json').then(r=>r.json()).then(c=>{keep('kup.cat',c);if(c.stores){base=c;if(shop&&shop!=='none'&&!c.stores.some(s=>s.id===shop))shop=null;loadShop();if(!shop&&!dlg.open)pickShop()}else{setCat(c);render()}}).catch(()=>{if(!cat.products.length)toast('המחירים לא נטענו. אפשר להמשיך בלי מחירים.')});
 }</script></body></html>
