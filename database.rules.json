@@ -1,0 +1,12 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "lists": {
+      "$code": {
+        ".read": "$code.length >= 24",
+        ".write": "$code.length >= 24"
+      }
+    }
+  }
+}
