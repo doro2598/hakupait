@@ -1,0 +1,31 @@
+name: עדכון מחירים
+on:
+  schedule:
+    - cron: '37 2 * * *'
+    - cron: '37 13 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main, price-probe]
+    paths: ['tools/**', '.github/workflows/prices.yml']
+permissions:
+  contents: write
+concurrency: prices
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - id: run
+        run: python3 tools/update.py
+        continue-on-error: true
+      - name: save
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add prices
+          git diff --cached --quiet || git commit -m "עדכון מחירים יומי"
+          git push origin HEAD:${{ github.ref_name }}
+          if [ "${{ github.ref_name }}" = main ]; then git push origin HEAD:gh-pages; fi
+      - if: steps.run.outcome == 'failure'
+        run: exit 1
