@@ -56,17 +56,21 @@ def hazihinam(stores):
         promos[r['promotionid']]=dict(id=r['promotionid'],desc=r['promotiondescription'],start=r['promotionstartdatetime'],end=r['promotionenddatetime'],hours=r['promotionstarthour']+r['promotiondays'],club=r['clubid'],coupon=r['additionaliscoupon'],note=r['remarks']+r['additionalrestrictions'],limit=num(r['redemptionlimit']),groups=len(g),min=max([num(x.get('minpurchaseamount')) for x in g] or [0]),items=its)
     return items,list(promos.values()),f'{day[:4]}-{day[4:6]}-{day[6:]}'
 
+def last_day(end):
+    """02:59 on the 2nd is the night after the 1st: the shops' last day is the 1st."""
+    return (dt.datetime.fromisoformat(end[:19])-dt.timedelta(hours=6)).date().isoformat()
 fmt=lambda x:f'{x:.2f}'.rstrip('0').rstrip('.')
 def deals(promos,want,items):
     """code -> best promotion everyone gets today. Anything with a condition the app cannot count is left out."""
     out={};now=NOW.strftime('%Y-%m-%dT%H:%M')
     for p in promos:
         d=p['desc']
-        if not(p['start'][:16]<=now<=p['end'][:16]) or p['hours'] or p['coupon']=='1' or not p['club'].startswith('0') or p['groups']!=1 or p['note']:continue
+        if not(p['start'][:16]<=now<=p['end'][:16]) or p['hours'] or p['coupon']=='1' or not p['club'].startswith('0') or p['note']:continue
         if re.search('תו זהב|אשראי|כרטיס|מועדון|קופון|מתנה|עובדי',d):continue
         m=p['min'];x=re.search(r'(?:מות\S*|מעל|בקני\S*)\D{0,12}?(\d{2,3})(?!\d)',d)
         if x:m=max(m,float(x[1]))
         elif re.search('מות|מעל|בקני',d) and not m:continue
+        if p['groups']>1 and not(m and p['groups']==2):continue  # "buy A, get B"; with a basket minimum the second group is the basket itself
         for code,q,t in p['items']:
             i=items.get(code)
             if code not in want or not i or t<=0 or not i['price']:continue
@@ -80,7 +84,7 @@ def deals(promos,want,items):
             if m:dl['m']=m;text+=f' בקנייה מעל {fmt(m)}'
             if p['limit']:dl['lim']=int(p['limit'])
             k=(bool(m),per)
-            if code not in out or k<out[code]['k']:out[code]=dict(k=k,id=p['id'],promo=text,until=p['end'][:10],deal=dl,desc=d)
+            if code not in out or k<out[code]['k']:out[code]=dict(k=k,id=p['id'],promo=text,until=last_day(p['end']),deal=dl,desc=d)
     return out
 
 bad=[]
@@ -88,10 +92,7 @@ for s in json.loads((ROOT/'tools/stores.json').read_text()):
     f=ROOT/'prices'/(s['id']+'.json');old=json.loads(f.read_text()) if f.exists() else {'p':{}}
     try:
         items,promos,day=shufersal(s['stores'][0]) if s['source']=='shufersal' else hazihinam(s['stores'])
-        unit={p['id']:p['unit'] for p in json.loads((ROOT/'catalog.json').read_text())['products']};m=dict(s['items'])
-        for k,w in s.get('find',{}).items():  # produce whose code changes: the cheapest current one that starts with the name
-            c=sorted((i['price'],c) for c,i in items.items() if i['name'].startswith(w) and i['kg']==(unit[k]=='kg') and i['sold'][:10]>=(NOW-dt.timedelta(days=5)).date().isoformat())
-            if c:m[k]=[c[0][1],''];print('found',s['id'],k,items[c[0][1]]['name'],c[0][0])
+        unit={p['id']:p['unit'] for p in json.loads((ROOT/'catalog.json').read_text())['products']};m=s['items']
         dl=deals(promos,{c for c,_ in m.values()},items);P={};ids={}
         for d in dl.values():ids[d['id']]=ids.get(d['id'],0)+1
         for k,(c,sku) in m.items():
@@ -109,17 +110,4 @@ for s in json.loads((ROOT/'tools/stores.json').read_text()):
         f.parent.mkdir(exist_ok=True);f.write_text(json.dumps(dict(label=s['label'],date=day,p=P),ensure_ascii=False,indent=0))
         print('OK',s['id'],day,len(P),'products',sum('promo' in x for x in P.values()),'promotions')
     except Exception as e:bad.append(s['id']);print('KEPT OLD',s['id'],type(e).__name__,e)
-if __import__('os').environ.get('DEBUG_PRICES'):
-    i,pr,_=shufersal('210');c={'7290000066318','7290002766056','7296073484011','7290116536262','7290115208047'}
-    for p in pr:
-        if re.search('מות|מעל',p['desc']) and any(x[0] in c for x in p['items']):print('DBG',{k:(v if k!='items' else [x for x in v if x[0] in c][:3]) for k,v in p.items()})
-    for w in('אבוקדו','זנגביל','ג\'ינג','גינג','תפוח עץ'):
-        for c,x in i.items():
-            if x['name'].startswith(w) and x['sold']>='2026-12-28':print('DBG uni',c,x['name'],x['price'],x['kg'])
-    i,pr,_=hazihinam(['201','205','219','207'])
-    for c,x in i.items():
-        if re.search('סמיט|גרני סמ|זנגביל|ג.ינג.ר טרי|שורש סלרי|ואלי|ענב|תפוח עץ|תפוחים|קורונה|סטלה|במיונז|פחם|פחמים',x['name']) and x['sold']>='2026-12-27' and x['price']<80:print('DBG hz',c,x['name'],x['price'],x['kg'])
-    n=0
-    for p in pr:
-        if re.search('מעל|בקני|מותנ',p['desc']) and n<25:n+=1;print('DBG hp',p['desc'],p['min'],p['club'],p['groups'],p['end'],p['items'][:2])
 sys.exit(bool(bad) and 1)
